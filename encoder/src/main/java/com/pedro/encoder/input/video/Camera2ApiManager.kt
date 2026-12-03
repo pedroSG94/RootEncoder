@@ -75,6 +75,9 @@ class Camera2ApiManager(context: Context) {
 
     private var cameraDevice: CameraDevice? = null
     private var surfaceEncoder: Surface? = null
+    @Volatile
+    private var secondarySurface: Surface? = null
+    private var cameraHandler: Handler? = null
     private val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
     private var cameraCaptureSession: CameraCaptureSession? = null
     var isPrepared: Boolean = false
@@ -157,6 +160,21 @@ class Camera2ApiManager(context: Context) {
         isPrepared = true
     }
 
+    fun setSecondarySurface(surface: Surface?) {
+        val nextSurface = surface?.takeIf { it.isValid }
+        if (this.secondarySurface === nextSurface) return
+        this.secondarySurface = nextSurface
+        val handler = cameraHandler ?: return
+        if (!isRunning || cameraDevice == null) return
+        handler.post {
+            if (!isRunning) return@post
+            val activeDevice = cameraDevice ?: return@post
+            cameraCaptureSession?.close()
+            cameraCaptureSession = null
+            startPreview(activeDevice, handler)
+        }
+    }
+
     private fun startPreview(cameraDevice: CameraDevice, handler: Handler) {
         try {
             val surface = surfaceEncoder ?: run {
@@ -165,6 +183,7 @@ class Camera2ApiManager(context: Context) {
             }
             val listSurfaces = mutableListOf<Surface>()
             listSurfaces.add(surface)
+            secondarySurface?.takeIf { it.isValid }?.let { listSurfaces.add(it) }
             imageReader?.let { listSurfaces.add(it.surface) }
             val captureRequest = drawSurface(cameraDevice, listSurfaces)
             createCaptureSession(
@@ -950,6 +969,7 @@ class Camera2ApiManager(context: Context) {
             val cameraHandlerThread = HandlerThread("$TAG Id = $cameraId")
             cameraHandlerThread.start()
             val handler = Handler(cameraHandlerThread.looper)
+            this.cameraHandler = handler
             try {
                 cameraManager.openCamera(cameraId, object: CameraDevice.StateCallback() {
                     override fun onOpened(cameraDevice: CameraDevice) {
@@ -962,6 +982,9 @@ class Camera2ApiManager(context: Context) {
 
                     override fun onClosed(camera: CameraDevice) {
                         super.onClosed(camera)
+                        if (this@Camera2ApiManager.cameraHandler === handler) {
+                            this@Camera2ApiManager.cameraHandler = null
+                        }
                         handler.looper.quitSafely()
                     }
 

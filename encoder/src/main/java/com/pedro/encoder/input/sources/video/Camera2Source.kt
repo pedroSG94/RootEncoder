@@ -27,6 +27,7 @@ import android.os.Build
 import android.util.Range
 import android.util.Size
 import android.view.MotionEvent
+import android.view.Surface
 import android.view.View
 import androidx.annotation.RequiresApi
 import com.pedro.encoder.input.video.Camera2ApiManager
@@ -383,5 +384,13 @@ class Camera2Source(context: Context): VideoSource() {
     customizer: ((CaptureRequest.Builder, CameraCharacteristics?) -> Unit)?
   ) {
     camera.setInitialRequestCustomizer(customizer)
+  }
+
+  /**
+   * Set an optional secondary [Surface] to receive camera frames directly from the
+   * Camera2 capture session alongside the primary RootEncoder [SurfaceTexture].
+   */
+  fun setSecondarySurface(surface: Surface?) {
+    camera.setSecondarySurface(surface)
   }
 }
