@@ -55,6 +55,33 @@ class AudioEncoderCheckBufferTest {
     assertTrue(encoder.acceptsBuffer(bufferInfo))
   }
 
+  @Test
+  fun `WHEN a timestamp is rejected THEN later frames must still reach the last accepted timestamp`() {
+    fun bufferAt(timestamp: Long) = MediaCodec.BufferInfo().apply {
+      size = 256
+      presentationTimeUs = timestamp
+    }
+
+    assertTrue(encoder.acceptsBuffer(bufferAt(1_000_000)))
+    assertFalse(encoder.acceptsBuffer(bufferAt(900_000)))
+    assertFalse(encoder.acceptsBuffer(bufferAt(950_000)))
+    assertTrue(encoder.acceptsBuffer(bufferAt(1_100_000)))
+  }
+
+  @Test
+  fun `WHEN a timestamp equals the last accepted timestamp THEN checkBuffer accepts it`() {
+    val bufferInfo = MediaCodec.BufferInfo().apply {
+      size = 256
+      presentationTimeUs = 1_000_000
+    }
+
+    assertTrue(encoder.acceptsBuffer(bufferInfo))
+    bufferInfo.presentationTimeUs = 900_000
+    assertFalse(encoder.acceptsBuffer(bufferInfo))
+    bufferInfo.presentationTimeUs = 1_000_000
+    assertTrue(encoder.acceptsBuffer(bufferInfo))
+  }
+
   private companion object {
     private val NO_OP_AUDIO_DATA = object : GetAudioData {
       override fun getAudioData(byteBuffer: ByteBuffer, bufferInfo: MediaCodec.BufferInfo) {}

@@ -136,7 +136,7 @@ public abstract class BaseEncoder implements EncoderCallback {
 
   protected boolean checkValidTimeStamp(MediaCodec.BufferInfo info) {
     boolean valid = oldTimeStamp <= info.presentationTimeUs;
-    oldTimeStamp = info.presentationTimeUs;
+    if (valid) oldTimeStamp = info.presentationTimeUs;
     return valid;
   }
 
