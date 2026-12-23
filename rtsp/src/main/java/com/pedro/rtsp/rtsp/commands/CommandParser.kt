@@ -54,7 +54,7 @@ class CommandParser {
 
   fun getSessionId(command: Command): String {
     var sessionId = ""
-    val rtspPattern = Pattern.compile("Session:(\\s?[^;\\n]+)")
+    val rtspPattern = Pattern.compile("^Session\\s*:(\\s?[^;\\n]+)", Pattern.CASE_INSENSITIVE or Pattern.MULTILINE)
     val matcher = rtspPattern.matcher(command.text)
     if (matcher.find()) {
       sessionId = matcher.group(1) ?: ""
