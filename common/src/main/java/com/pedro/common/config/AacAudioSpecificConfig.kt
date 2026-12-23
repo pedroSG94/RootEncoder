@@ -51,7 +51,7 @@ class AacAudioSpecificConfig(
     buffer[1] = (frequency shl 7 and 0x80).plus(channels shl 3 and 0x78).toByte()
     if (type == AudioObjectType.AAC_SBR) {
       val outputFrequency = AudioUtils.getFrequency(sampleRate)
-      buffer[2] = (0x2b7 shl 3).toByte()
+      buffer[2] = (0x2b7 shr 3).toByte()
       buffer[3] = ((0x2b7 shl 5) or type.value).toByte()
       buffer[4] = ((0x01 shl 7) or (outputFrequency shl 3)).toByte()
     }
