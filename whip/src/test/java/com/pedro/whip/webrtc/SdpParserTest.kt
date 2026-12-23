@@ -72,4 +72,30 @@ class SdpParserTest {
     val info = SdpParser.parseBodyAnswer(answer)
     assertFalse(info.isActiveMode)
   }
+
+  @Test
+  fun `GIVEN candidate with extension attributes WHEN parse THEN they are not parsed as related address`() {
+    val answer = sessionHeader + mediaInfo +
+        "a=candidate:1 1 udp 2130706431 10.0.2.2 8000 typ host generation 0 ufrag EEtu\r\n"
+    val candidates = SdpParser.parseBodyAnswer(answer).candidates
+    assertEquals(listOf(Candidate(CandidateType.LOCAL, 1, 2130706431, "10.0.2.2", 8000, null, null)), candidates)
+  }
+
+  @Test
+  fun `GIVEN srflx candidate WHEN parse THEN get related address`() {
+    val answer = sessionHeader + mediaInfo +
+        "a=candidate:1 1 UDP 1694498815 203.0.113.7 8000 typ srflx raddr 10.0.2.2 rport 9000 generation 0\r\n"
+    val candidates = SdpParser.parseBodyAnswer(answer).candidates
+    assertEquals(listOf(Candidate(CandidateType.SRFLX, 1, 1694498815, "10.0.2.2", 9000, "203.0.113.7", 8000)), candidates)
+  }
+
+  @Test
+  fun `GIVEN tcp or unknown type candidates WHEN parse THEN ignore them`() {
+    val answer = sessionHeader + mediaInfo +
+        "a=candidate:1 1 tcp 2130706431 10.0.2.2 8443 typ host tcptype passive\r\n" +
+        "a=candidate:2 1 udp 1862270975 10.0.2.2 8001 typ prflx raddr 10.0.2.3 rport 9000\r\n" +
+        candidate
+    val candidates = SdpParser.parseBodyAnswer(answer).candidates
+    assertEquals(listOf(Candidate(CandidateType.LOCAL, 1, 2130706431, "10.0.2.2", 8000, null, null)), candidates)
+  }
 }
