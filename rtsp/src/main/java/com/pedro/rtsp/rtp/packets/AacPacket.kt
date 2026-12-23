@@ -60,9 +60,9 @@ class AacPacket(track: Int): BasePacket(0, RtpConstants.payloadType + track) {
       buffer[RtpConstants.RTP_HEADER_LENGTH] = 0.toByte()
       buffer[RtpConstants.RTP_HEADER_LENGTH + 1] = 0x10.toByte()
 
-      // AU-size
-      buffer[RtpConstants.RTP_HEADER_LENGTH + 2] = (size shr 5).toByte()
-      buffer[RtpConstants.RTP_HEADER_LENGTH + 3] = (size shl 3).toByte()
+      // AU-size, it is the size of the whole frame even if the packet only contains a fragment (RFC 3640 3.2.1.1)
+      buffer[RtpConstants.RTP_HEADER_LENGTH + 2] = (length shr 5).toByte()
+      buffer[RtpConstants.RTP_HEADER_LENGTH + 3] = (length shl 3).toByte()
 
       // AU-Index
       buffer[RtpConstants.RTP_HEADER_LENGTH + 3] = buffer[RtpConstants.RTP_HEADER_LENGTH + 3] and 0xF8.toByte()
