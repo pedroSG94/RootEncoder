@@ -23,6 +23,7 @@ import com.pedro.rtsp.utils.RtpConstants
 import com.pedro.rtsp.utils.RtpTracks
 import junit.framework.TestCase.assertEquals
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertArrayEquals
 import org.junit.Test
 import java.nio.ByteBuffer
 
@@ -49,5 +50,26 @@ class AacPacketTest {
     val packetResult = RtpFrame(expectedRtp, expectedTimeStamp, expectedSize, rtpTracks.trackAudio)
     assertEquals(1, frames.size)
     assertEquals(packetResult, frames[0])
+  }
+
+  @Test
+  fun `GIVEN aac bigger than a packet WHEN create packets THEN AU-size is the size of the whole frame`() = runTest {
+    val fakeAac = ByteArray(2000) { it.toByte() }
+    val info = MediaFrame.Info(0, fakeAac.size, 123456789L, false)
+    val mediaFrame = MediaFrame(ByteBuffer.wrap(fakeAac), info, MediaFrame.Type.AUDIO)
+    val aacPacket = AacPacket(RtpTracks().trackAudio).apply { setAudioInfo(44100) }
+    val frames = mutableListOf<RtpFrame>()
+    aacPacket.createAndSendPacket(mediaFrame) { frames.addAll(it) }
+
+    assertEquals(2, frames.size)
+    //RFC 3640 3.2.1.1: the AU-size of a fragment indicates the size of the entire Access Unit
+    frames.forEach {
+      val auHeader = ((it.buffer[14].toInt() and 0xFF) shl 8) or (it.buffer[15].toInt() and 0xFF)
+      assertEquals(fakeAac.size, auHeader shr 3)
+    }
+    val payload = frames.fold(byteArrayOf()) { acc, frame -> acc + frame.buffer.drop(16) }
+    assertArrayEquals(fakeAac, payload)
+    //only the last fragment is marked
+    assertEquals(listOf(0, 1), frames.map { (it.buffer[1].toInt() shr 7) and 1 })
   }
 }
