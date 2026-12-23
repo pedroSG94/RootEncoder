@@ -33,4 +33,13 @@ class AudioConfigTest {
     val config = AacAudioSpecificConfig(objectType, sampleRate, if (isStereo) 2 else 1)
     assertArrayEquals(expectedConfig, config.calculate())
   }
+
+  @Test
+  fun `GIVEN HE-AAC WHEN create an AAC audio config THEN SBR is signaled with sync extension type 0x2b7`() {
+    //AAC-LC 16000 stereo + syncExtensionType 0x2b7, SBR, sbrPresentFlag 1, 32000
+    val expectedConfig = byteArrayOf(0x14, 0x10, 0x56, 0xE5.toByte(), 0xA8.toByte())
+
+    val config = AacAudioSpecificConfig(AudioObjectType.AAC_SBR, 32000, 2)
+    assertArrayEquals(expectedConfig, config.calculate())
+  }
 }
