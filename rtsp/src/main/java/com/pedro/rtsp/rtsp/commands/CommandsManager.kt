@@ -292,7 +292,8 @@ open class CommandsManager {
       commandParser.parseCommand(response)
     } else {
       val command = commandParser.parseResponse(method, response)
-      sessionId = commandParser.getSessionId(command)
+      //keep the current session if the response doesn't contain the header
+      commandParser.getSessionId(command).takeIf { it.isNotEmpty() }?.let { sessionId = it }
       if (command.method == Method.SETUP && protocol == Protocol.UDP) {
         val isAudio = track == rtpTracks.trackAudio
         commandParser.loadServerPorts(command, protocol, isAudio, audioClientPorts, videoClientPorts,

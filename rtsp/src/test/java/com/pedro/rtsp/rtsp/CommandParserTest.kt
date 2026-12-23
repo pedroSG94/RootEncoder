@@ -109,4 +109,14 @@ class CommandParserTest {
     val expectedCommand = Command(Method.OPTIONS, 1, -1, pusherCommand)
     assertEquals(expectedCommand, command)
   }
+
+  @Test
+  fun `GIVEN a response with lower case session header WHEN parse THEN get a sessionId`() {
+    val response = "RTSP/1.0 200 OK\r\n" +
+        "cseq: 3\r\n" +
+        "x-session: other\r\n" +
+        "session: 57168112;timeout=60\r\n\r\n"
+    val command = commandParser.parseResponse(Method.SETUP, response)
+    assertEquals("57168112", commandParser.getSessionId(command))
+  }
 }
