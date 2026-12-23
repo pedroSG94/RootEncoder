@@ -25,6 +25,7 @@ import com.pedro.srt.mpeg2ts.service.Mpeg2TsService
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -111,5 +112,22 @@ class PsiTest {
       buffer.put(it)
     }
     assertArrayEquals(expected.array(), buffer.array())
+  }
+
+  @Test
+  fun `GIVEN a service with non ascii names WHEN create a sdt table THEN lengths are in bytes`() {
+    val provider = "Televisión".toByteArray(Charsets.UTF_8)
+    val name = "Señal 日本".toByteArray(Charsets.UTF_8)
+    val sdt = Sdt(1, 0, service = Mpeg2TsService(name = "Señal 日本", providerName = "Televisión", pid = pid))
+    val buffer = ByteBuffer.allocate(188)
+    sdt.write(buffer)
+    val table = buffer.array().copyOfRange(1, buffer.position()) //skip pointer field
+
+    assertEquals(table.size - 3, ((table[1].toInt() and 0x03) shl 8) or (table[2].toInt() and 0xFF))
+    assertEquals(sdt.getSize(), buffer.position())
+    val expectedDescriptor = byteArrayOf(0x48, (3 + provider.size + name.size).toByte(), 1) +
+        provider.size.toByte() + provider + name.size.toByte() + name
+    //skip section header (8) and network id, reserved, service id, flags and descriptors length (8)
+    assertArrayEquals(expectedDescriptor, table.copyOfRange(16, table.size - 4))
   }
 }
