@@ -40,13 +40,15 @@ class Sdt(
 ) {
 
   override fun writeData(byteBuffer: ByteBuffer) {
+    val providerName = service.providerName.toByteArray(Charsets.UTF_8)
+    val name = service.name.toByteArray(Charsets.UTF_8)
     byteBuffer.putShort(originalNetworkId)
     byteBuffer.put(0b11111111.toByte())
 
     byteBuffer.putShort(service.id)
     byteBuffer.put(0b11111100.toByte()) // Reserved + EIT_schedule_flag + EIT_present_following_flag
 
-    val serviceDescriptorLength = 3 + service.providerName.length + service.name.length
+    val serviceDescriptorLength = 3 + providerName.size + name.size
     val descriptorsLoopLength = 2 + serviceDescriptorLength // 2 = descriptor_tag + descriptor_length
     byteBuffer.putShort(
       ((0b1000 shl 12) // running_status - 4 -> running + free_CA_mode
@@ -59,14 +61,14 @@ class Sdt(
 
     byteBuffer.put(service.type)
 
-    byteBuffer.put(service.providerName.length.toByte())
-    byteBuffer.put(service.providerName.toByteArray(Charsets.UTF_8))
+    byteBuffer.put(providerName.size.toByte())
+    byteBuffer.put(providerName)
 
-    byteBuffer.put(service.name.length.toByte())
-    byteBuffer.put(service.name.toByteArray(Charsets.UTF_8))
+    byteBuffer.put(name.size.toByte())
+    byteBuffer.put(name)
   }
 
   override fun getTableDataSize(): Int {
-    return 13 + service.providerName.length + service.name.length
+    return 13 + service.providerName.toByteArray(Charsets.UTF_8).size + service.name.toByteArray(Charsets.UTF_8).size
   }
 }
