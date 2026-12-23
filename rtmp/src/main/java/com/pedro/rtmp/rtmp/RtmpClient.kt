@@ -469,6 +469,8 @@ class RtmpClient(private val connectChecker: ConnectChecker) {
                     establishConnection()
                     socket = this.socket ?: throw IOException("Invalid socket, Connection failed")
                     commandsManager.onAuth = true
+                    //new connection, the server is using the default chunk size again
+                    commandsManager.sendChunkSize(socket)
                     if (description.contains("challenge=") && description.contains("salt=")) { //create adobe auth
                       val salt = AuthUtil.getSalt(description)
                       val challenge = AuthUtil.getChallenge(description)
@@ -488,6 +490,7 @@ class RtmpClient(private val connectChecker: ConnectChecker) {
                       establishConnection()
                       socket = this.socket ?: throw IOException("Invalid socket, Connection failed")
                       Log.i(TAG, "sending auth mode adobe")
+                      commandsManager.sendChunkSize(socket)
                       commandsManager.sendConnect("?authmod=adobe&user=${commandsManager.user}", socket)
                     } else if (description.contains("authmod=llnw")) {
                       Log.i(TAG, "sending auth mode llnw")
