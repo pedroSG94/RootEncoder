@@ -48,18 +48,20 @@ object SdpParser {
     return sdp.lines()
       .map { it.trim() }.filter { it.startsWith(prefix, ignoreCase = true) }
       .map { it.removePrefix(prefix) }.mapNotNull { candidateText ->
-        val values = candidateText.split(" ")
+        val values = candidateText.split(" ").filter { it.isNotEmpty() }
         if (values.size >= 8) {
+          //only udp is supported to send media
+          if (!values[2].equals("udp", ignoreCase = true)) return@mapNotNull null
+          val type = CandidateType.entries.find { it.value == values[7] } ?: return@mapNotNull null
           val protocol = values[1].toInt() // 1 SRTP, 2 SRTCP
           val priority = values[3].toInt()
           val address = values[4]
           val port = values[5].toInt()
-          val candidateTypeText = values[7]
-          val type = CandidateType.entries.find { it.value == candidateTypeText }
-            ?: throw IllegalArgumentException("Unknown candidate type: $candidateTypeText")
-          if (values.size >= 11) {
-            val localAddress = values[9]
-            val localPort = values[11].toInt()
+          //the rest of the line is a list of name and value pairs in any number
+          val attributes = values.drop(8).chunked(2).filter { it.size == 2 }.associate { it[0] to it[1] }
+          val localAddress = attributes["raddr"]
+          val localPort = attributes["rport"]?.toIntOrNull()
+          if (localAddress != null && localPort != null) {
             Candidate(type, protocol, priority, localAddress, localPort, address, port)
           } else {
             Candidate(type, protocol, priority, address, port, null, null)
