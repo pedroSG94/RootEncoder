@@ -58,7 +58,7 @@ open class OpenGlView : SurfaceView, GlInterface, OnFrameAvailableListener, Surf
     private val surfaceManagerEncoder = SurfaceManager()
     private val surfaceManagerEncoderRecord = SurfaceManager()
     private val filterQueue: BlockingQueue<Filter> = LinkedBlockingQueue()
-    private val threadQueue = LinkedBlockingQueue<Runnable>()
+    private lateinit var threadQueue: LinkedBlockingQueue<Runnable>
     private var previewWidth = 0
     private var previewHeight = 0
     private var encoderWidth = 0
@@ -316,9 +316,9 @@ open class OpenGlView : SurfaceView, GlInterface, OnFrameAvailableListener, Surf
 
     override fun start() {
         glTimestamp.reset()
-        threadQueue.clear()
         synchronized(sync) {
             executor?.shutdownNow()
+            threadQueue = LinkedBlockingQueue()
             executor = newSingleThreadExecutor(threadQueue)
         }
         surfaceHandlerThread?.quitSafely()
@@ -354,16 +354,19 @@ open class OpenGlView : SurfaceView, GlInterface, OnFrameAvailableListener, Surf
     }
 
     override fun stop() {
-        running.set(false)
+        val worker = synchronized(sync) {
+            val active = executor ?: return
+            executor = null
+            running.set(false)
+            threadQueue.clear()
+            active
+        }
         forceRenderer.stop()
         surfaceHandlerThread?.quitSafely()
         surfaceHandlerThread = null
-        threadQueue.clear()
-        val executor = synchronized(sync) { this.executor.also { this.executor = null } }
-        if (executor != null) {
-            executor.secureSubmit(100) { releaseSurfaceManagers() }
-            executor.shutdownNow()
-        } else releaseSurfaceManagers()
+        // A timeout must not interrupt or discard the only EGL cleanup task.
+        worker.secureSubmit(100) { releaseSurfaceManagers() }
+        worker.shutdown()
     }
 
     private fun releaseSurfaceManagers() {
