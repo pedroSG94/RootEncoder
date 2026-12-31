@@ -80,7 +80,7 @@ class GlStreamInterface(private val context: Context): OnFrameAvailableListener,
   private var isPortraitPreview = false
   private var orientationForced = OrientationForced.NONE
   private val filterQueue: BlockingQueue<Filter> = LinkedBlockingQueue()
-  private val threadQueue = LinkedBlockingQueue<Runnable>()
+  private lateinit var threadQueue: LinkedBlockingQueue<Runnable>
   private var muteVideo = false
   private var isPreviewHorizontalFlip: Boolean = false
   private var isPreviewVerticalFlip = false
@@ -188,9 +188,9 @@ class GlStreamInterface(private val context: Context): OnFrameAvailableListener,
 
   override fun start() {
     glTimestamp.reset()
-    threadQueue.clear()
     synchronized(sync) {
       executor?.shutdownNow()
+      threadQueue = LinkedBlockingQueue()
       executor = newSingleThreadExecutor(threadQueue)
     }
     surfaceHandlerThread?.quitSafely()
@@ -229,16 +229,19 @@ class GlStreamInterface(private val context: Context): OnFrameAvailableListener,
   }
 
   override fun stop() {
-    running.set(false)
+    val worker = synchronized(sync) {
+      val active = executor ?: return
+      executor = null
+      running.set(false)
+      threadQueue.clear()
+      active
+    }
     forceRender.stop()
     surfaceHandlerThread?.quitSafely()
     surfaceHandlerThread = null
-    threadQueue.clear()
-    val executor = synchronized(sync) { this.executor.also { this.executor = null } }
-    if (executor != null) {
-      executor.secureSubmit(100) { releaseSurfaceManagers() }
-      executor.shutdownNow()
-    } else releaseSurfaceManagers()
+    // A timeout must not interrupt or discard the only EGL cleanup task.
+    worker.secureSubmit(100) { releaseSurfaceManagers() }
+    worker.shutdown()
   }
 
   private fun releaseSurfaceManagers() {
